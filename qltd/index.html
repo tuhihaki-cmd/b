@@ -37,13 +37,16 @@
         <!-- Nội dung chính -->
         <main class="main-content">
             <!-- Header & KPI Cards -->
-            <header class="top-header">
-                <div>
-                    <h1>Dự án: Khu Nhà Ở Cao Tầng & Hạ Tầng Kỹ Thuật</h1>
-                    <p class="subtitle">Cập nhật tiến độ thi công, khối lượng nghiệm thu và nhật ký công trường</p>
-                </div>
-                <button id="btn-open-task-modal" class="btn btn-primary">+ Thêm Công Tác</button>
-            </header>
+           <header class="top-header">
+    <div>
+        <h1>Dự án: Khu Nhà Ở Cao Tầng & Hạ Tầng Kỹ Thuật</h1>
+        <p class="subtitle">Cập nhật tiến độ thi công, khối lượng nghiệm thu và nhật ký công trường</p>
+    </div>
+    <div style="display: flex; gap: 10px;">
+        <button id="btn-open-import-modal" class="btn btn-success">📂 Nhận Diện Bảng Dự Toán</button>
+        <button id="btn-open-task-modal" class="btn btn-primary">+ Thêm Công Tác</button>
+    </div>
+</header>
 
             <section class="kpi-grid">
                 <div class="kpi-card">
@@ -226,13 +229,73 @@
             </form>
         </div>
     </div>
+<!-- MODAL NHẬN DIỆN BẢNG DỰ TOÁN EXCEL -->
+<div id="import-modal" class="modal">
+    <div class="modal-content" style="max-width: 850px;">
+        <div class="modal-header">
+            <h3>📂 Nhận Diện & Nhập Bảng Dự Toán Chi Phí (.xlsx, .xls, .csv)</h3>
+            <span id="close-import-modal" class="close-modal">&times;</span>
+        </div>
 
+        <div id="drop-zone" class="drop-zone">
+            <p style="font-size: 1.05rem; font-weight: 600;">Kéo thả file Dự toán Excel vào đây hoặc bấm để chọn file</p>
+            <p class="subtitle">Tự động nhận diện cột: Mã hiệu, Tên công tác, ĐVT, Khối lượng, Đơn giá (hoặc tách VL + NC + MTC)</p>
+            <input type="file" id="estimate-file-input" accept=".xlsx, .xls, .csv" hidden>
+        </div>
+
+        <div class="grid-2-col mt-3">
+            <div class="form-group">
+                <label>Ngày khởi công dự kiến cho bảng dự toán</label>
+                <input type="date" id="import-start-date">
+            </div>
+            <div class="form-group">
+                <label>Chế độ nhập dữ liệu</label>
+                <div style="display: flex; gap: 16px; margin-top: 8px; font-size: 0.9rem;">
+                    <label style="font-weight: normal; cursor: pointer;">
+                        <input type="radio" name="import-mode" value="replace" checked style="width: auto;"> Thay thế dự án hiện tại
+                    </label>
+                    <label style="font-weight: normal; cursor: pointer;">
+                        <input type="radio" name="import-mode" value="append" style="width: auto;"> Nối thêm vào cuối
+                    </label>
+                </div>
+            </div>
+        </div>
+
+        <!-- Khu vực xem trước dữ liệu đã bóc tách -->
+        <div id="import-preview-container" style="display: none; margin-top: 12px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                <span>Đã nhận diện: <strong id="detected-count" class="text-success">0 công tác</strong></span>
+                <span>Tổng giá trị dự toán: <strong id="detected-total-value" style="color: var(--primary);">0 đ</strong></span>
+            </div>
+            <div class="table-responsive" style="max-height: 260px; border: 1px solid var(--border); border-radius: 6px;">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>STT</th>
+                            <th>Mã hiệu</th>
+                            <th>Tên công tác</th>
+                            <th>ĐVT</th>
+                            <th>Khối lượng</th>
+                            <th>Đơn giá</th>
+                            <th>Thành tiền</th>
+                        </tr>
+                    </thead>
+                    <tbody id="import-preview-body"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <button id="btn-confirm-import" class="btn btn-primary w-100 mt-3" disabled>
+            ✅ Xác Nhận Nạp Vào Tiến Độ & BOQ
+        </button>
+    </div>
+</div>
     <!-- Nhúng các file JS theo đúng thứ tự phụ thuộc -->
     <script src="js/data.js"></script>
-    <script src="js/gantt.js"></script>
-    <script src="js/boq.js"></script>
-    <script src="js/charts.js"></script>
-    <script src="js/logs.js"></script>
-    <script src="js/app.js"></script>
-</body>
+<script src="js/gantt.js"></script>
+<script src="js/boq.js"></script>
+<script src="js/charts.js"></script>
+<script src="js/logs.js"></script>
+<script src="js/import_estimate.js"></script>
+<script src="js/app.js"></script>
 </html>

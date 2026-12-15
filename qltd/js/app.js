@@ -139,4 +139,8 @@ document.addEventListener('DOMContentLoaded', () => {
     // Khởi chạy ban đầu
     LogsModule.init();
     refreshAll();
+    // Khởi chạy ban đầu
+    LogsModule.init();
+    EstimateImporter.init(refreshAll);
+    refreshAll();
 });
