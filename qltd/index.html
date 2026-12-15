@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hệ thống Quản lý Tiến độ Xây dựng</title>
+    <!-- Thư viện Frappe Gantt -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/frappe-gantt/0.6.1/frappe-gantt.css" />
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/frappe-gantt/0.6.1/frappe-gantt.min.js"></script>
+    <!-- Thư viện Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Thư viện SheetJS (Xuất Excel) -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+    <!-- CSS tùy chỉnh -->
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <body>
+    <!-- MÀN HÌNH ĐĂNG NHẬP / ĐĂNG KÝ TÀI KHOẢN -->
+    <div id="auth-screen" class="auth-overlay">
+        <div class="auth-card">
+            <div class="auth-header">
+                <h2>🏗️ CONSTRUCT PRO</h2>
+                <p>Hệ thống Quản lý Tiến độ & Dự toán Xây dựng theo Nhóm Công Trình</p>
+            </div>
+
+            <div class="auth-tabs">
+                <button type="button" class="auth-tab-btn active" data-auth-mode="login">Đăng Nhập</button>
+                <button type="button" class="auth-tab-btn" data-auth-mode="register">Đăng Ký Tài Khoản</button>
+            </div>
+
+            <!-- FORM ĐĂNG NHẬP -->
+            <form id="login-form">
+                <div class="form-group">
+                    <label>Tên đăng nhập</label>
+                    <input type="text" id="login-username" placeholder="Nhập tên đăng nhập..." required>
+                </div>
+                <div class="form-group">
+                    <label>Mật khẩu</label>
+                    <input type="password" id="login-password" placeholder="Nhập mật khẩu..." required>
+                </div>
+                <button type="submit" class="btn btn-primary w-100 mt-2">🔐 Đăng Nhập Vào Dự Án</button>
+            </form>
+
+            <!-- FORM ĐĂNG KÝ -->
+            <form id="register-form" style="display: none;">
+                <div class="form-group">
+                    <label>Họ và tên</label>
+                    <input type="text" id="reg-fullname" placeholder="VD: Nguyễn Văn A" required>
+                </div>
+                <div class="grid-2-col">
+                    <div class="form-group">
+                        <label>Tên đăng nhập</label>
+                        <input type="text" id="reg-username" placeholder="Viết liền không dấu" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Mật khẩu</label>
+                        <input type="password" id="reg-password" placeholder="Tối thiểu 4 ký tự" required>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label>Vị trí / Vai trò trong công việc</label>
+                    <select id="reg-role">
+                        <option value="contractor">👑 Chủ thầu / Chỉ huy trưởng (Tạo nhóm mới)</option>
+                        <option value="qs">📐 Kỹ sư QS (Khối lượng & Dự toán)</option>
+                        <option value="site_engineer">👷 Kỹ sư Hiện trường</option>
+                        <option value="supervisor">🔍 Tư vấn Giám sát (QA/QC)</option>
+                        <option value="accountant">💰 Kế toán Công trình</option>
+                    </select>
+                </div>
+
+                <!-- Hiện khi chọn Chủ thầu -->
+                <div id="contractor-project-group" class="form-group">
+                    <label>Tên công trình / Dự án phụ trách</label>
+                    <input type="text" id="reg-project-name" placeholder="VD: Chung cư Rivera Park - Gói thầu phần thân">
+                    <small class="subtitle">Hệ thống sẽ tự sinh một Mã Nhóm Chủ Thầu duy nhất không trùng lặp cho bạn.</small>
+                </div>
+
+                <!-- Hiện khi chọn các vị trí khác -->
+                <div id="join-contractor-group" class="form-group" style="display: none;">
+                    <label>Nhập Mã ID Nhóm của Chủ Thầu</label>
+                    <input type="text" id="reg-contractor-id" placeholder="VD: CT-8X92-4K7" style="text-transform: uppercase;">
+                    <small class="subtitle" style="color: #d97706;">* Tài khoản cần được Chủ thầu sở hữu mã này phê duyệt mới có thể truy cập.</small>
+                </div>
+
+                <button type="submit" class="btn btn-success w-100 mt-2">✨ Tạo Tài Khoản & Cấp ID</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- GIAO DIỆN ỨNG DỤNG CHÍNH (Ẩn cho tới khi đăng nhập thành công) -->
+    <div id="main-app-container" class="app-container" style="display: none;">
+        <!-- Sidebar Điều hướng -->
+        <aside class="sidebar">
+<div class="brand">
+                <h2>🏗️ CONSTRUCT PRO</h2>
+                <span>Quản lý Tiến độ & BOQ</span>
+            </div>
+
+            <!-- Thẻ định danh tài khoản & Mã Nhóm -->
+            <div class="user-profile-box">
+                <div style="font-weight: 600; font-size: 0.95rem;" id="user-badge-name">---</div>
+                <div style="font-size: 0.8rem; color: #38bdf8; margin: 2px 0;" id="user-badge-role">---</div>
+                <div style="font-size: 0.78rem; color: #cbd5e1; margin-top: 6px;">
+                    ID cá nhân: <code id="user-badge-uid" style="color: #fbbf24;">---</code>
+                </div>
+                <div style="font-size: 0.78rem; color: #cbd5e1; margin-top: 4px; display: flex; align-items: center; justify-content: space-between;">
+                    <span>Mã Chủ Thầu: <code id="user-badge-cid" style="color: #34d399; font-weight: bold;">---</code></span>
+                    <button id="btn-copy-cid" title="Sao chép mã gửi nhân sự" style="background:#1e293b; border:1px solid #475569; color:#fff; border-radius:4px; padding:2px 6px; cursor:pointer; font-size:0.72rem;">Copy</button>
+                </div>
+            </div>
+
+            <nav class="nav-menu">
+                <button class="nav-btn active" data-tab="tab-gantt">📊 Biểu đồ Gantt</button>
+                <button class="nav-btn" data-tab="tab-boq">📋 Bảng Khối Lượng (BOQ)</button>
+                <button class="nav-btn" data-tab="tab-scurve">📈 Đường cong S-Curve</button>
+                <button class="nav-btn" data-tab="tab-logs">👷 Nhật ký Hiện trường</button>
+                <button class="nav-btn" id="nav-btn-team" data-tab="tab-team">👥 Duyệt Nhân Sự & Nhóm</button>
+            </nav>
+
+            <div class="sidebar-footer">
+                <button id="btn-export-excel" class="btn btn-success w-100">📥 Xuất Excel (.xlsx)</button>
+                <button id="btn-reset-data" class="btn btn-outline w-100 mt-2">🔄 Khôi phục dữ liệu mẫu</button>
+                <button id="btn-logout" class="btn btn-danger w-100 mt-2">🚪 Đăng Xuất</button>
+            </div>
+        </aside>
+
+        <!-- Nội dung chính -->
+        <main class="main-content">
+            <!-- Header & KPI Cards -->
+           <header class="top-header">
+    <div>
+      <h1 id="project-title-display">Dự án: Khu Nhà Ở Cao Tầng & Hạ Tầng Kỹ Thuật</h1>
+        <p class="subtitle">Cập nhật tiến độ thi công, khối lượng nghiệm thu và nhật ký công trường</p>
+    </div>
+    <div style="display: flex; gap: 10px;">
+        <button id="btn-open-import-modal" class="btn btn-success">📂 Nhận Diện Bảng Dự Toán</button>
+        <button id="btn-open-task-modal" class="btn btn-primary">+ Thêm Công Tác</button>
+    </div>
+</header>
+
+            <section class="kpi-grid">
+                <div class="kpi-card">
+                    <span class="kpi-title">Tiến độ tổng thể</span>
+                    <h3 id="kpi-overall-progress">0%</h3>
+                </div>
+                <div class="kpi-card">
+                    <span class="kpi-title">Tổng giá trị hợp đồng</span>
+                    <h3 id="kpi-total-budget">0 đ</h3>
+                </div>
+                <div class="kpi-card">
+                    <span class="kpi-title">Sản lượng thực hiện</span>
+                    <h3 id="kpi-actual-value" class="text-success">0 đ</h3>
+                </div>
+                <div class="kpi-card">
+                    <span class="kpi-title">Công tác đường găng / Trễ</span>
+                    <h3 id="kpi-critical-count" class="text-danger">0</h3>
+                </div>
+            </section>
+
+            <!-- TAB 1: BIỂU ĐỒ GANTT -->
+            <section id="tab-gantt" class="tab-content active">
+                <div class="card">
+                    <div class="card-header">
+                        <h3>Biểu đồ Tiến độ Thi công (Gantt Chart)</h3>
+                        <div class="view-modes">
+                            <button class="btn-mode active" data-mode="Day">Ngày</button>
+                            <button class="btn-mode" data-mode="Week">Tuần</button>
+                            <button class="btn-mode" data-mode="Month">Tháng</button>
+                        </div>
+                    </div>
+                    <div class="gantt-wrapper">
+                        <svg id="gantt-chart"></svg>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB 2: BẢNG KHỐI LƯỢNG (BOQ) -->
+            <section id="tab-boq" class="tab-content">
+                <div class="card">
+                    <div class="card-header">
+                        <h3>Bảng Theo Dõi Khối Lượng & Giá Trị (BOQ)</h3>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Mã hiệu</th>
+                                    <th>Tên công tác / Hạng mục</th>
+                                    <th>ĐVT</th>
+                                    <th>KL Kế hoạch</th>
+                                    <th>Đơn giá (VNĐ)</th>
+                                    <th>Thành tiền (VNĐ)</th>
+                                    <th>Bắt đầu - Kết thúc</th>
+                                    <th>Tiến độ (%)</th>
+                                    <th>Thao tác</th>
+                                </tr>
+                            </thead>
+                            <tbody id="boq-table-body">
+                                <!-- Render bằng JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB 3: ĐƯỜNG CONG S-CURVE -->
+            <section id="tab-scurve" class="tab-content">
+                <div class="card">
+                    <div class="card-header">
+                        <h3>Biểu đồ Lũy kế Sản lượng (S-Curve: Kế hoạch vs Thực tế)</h3>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="scurve-canvas"></canvas>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB 4: NHẬT KÝ HIỆN TRƯỜNG -->
+            <section id="tab-logs" class="tab-content">
+                <div class="grid-2-col">
+                    <div class="card">
+                        <h3>Ghi Nhật Ký Thi Công Mới</h3>
+                        <form id="log-form" class="mt-3">
+                            <div class="form-group">
+                                <label>Ngày ghi nhật ký</label>
+                                <input type="date" id="log-date" required>
+                            </div>
+                            <div class="form-group">
+                                <label>Thời tiết công trường</label>
+                                <select id="log-weather">
+                                    <option value="☀️ Nắng ráo - Thi công bình thường">☀️ Nắng ráo - Thi công bình thường</option>
+                                    <option value="⛅ Râm mát - Thuận lợi">⛅ Râm mát - Thuận lợi</option>
+                                    <option value="🌧️ Mưa lớn - Gián đoạn thi công">🌧️ Mưa lớn - Gián đoạn thi công</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label>Quân số nhân công & Máy móc</label>
+                                <input type="text" id="log-manpower" placeholder="VD: 35 công nhân, 2 máy đào, 1 cần trục tháp" required>
+                            </div>
+                            <div class="form-group">
+                                <label>Nội dung công việc & Sự cố phát sinh</label>
+                                <textarea id="log-note" rows="4" placeholder="Mô tả chi tiết hạng mục thi công trong ngày..." required></textarea>
+                            </div>
+                            <button type="submit" class="btn btn-primary w-100">Lưu Nhật Ký</button>
+                        </form>
+                    </div>
+
+                    <div class="card">
+                        <h3>Lịch Sử Nhật Ký Công Trường</h3>
+                        <div id="logs-list" class="logs-timeline mt-3">
+                            <!-- Render bằng JS -->
+                        </div>
+                    </div>
+                </div>
+            </section>
+        <!-- TAB 5: QUẢN LÝ NHÂN SỰ & DUYỆT TÀI KHOẢN -->
+            <section id="tab-team" class="tab-content">
+                <div class="card">
+                    <div class="card-header">
+                        <h3>Danh Sách Nhân Sự & Phê Duyệt Truy Cập Công Trình</h3>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Mã ID Cá Nhân</th>
+                                    <th>Họ Tên & Tài Khoản</th>
+                                    <th>Vị Trí Công Việc</th>
+                                    <th>Thời Gian Đăng Ký</th>
+                                    <th>Trạng Thái</th>
+                                    <th>Phê Duyệt (Chủ Thầu)</th>
+                                </tr>
+                            </thead>
+                            <tbody id="team-table-body"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- MODAL THÊM / SỬA CÔNG TÁC -->
+    <div id="task-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="modal-title">Thêm Công Tác Mới</h3>
+                <span class="close-modal">&times;</span>
+            </div>
+            <form id="task-form">
+                <input type="hidden" id="task-id">
+                <div class="grid-2-col">
+                    <div class="form-group">
+                        <label>Mã hiệu định mức</label>
+                        <input type="text" id="task-code" placeholder="VD: AF.61532" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Đơn vị tính</label>
+                        <input type="text" id="task-unit" placeholder="VD: m3, tấn, m2" required>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Tên công tác xây dựng</label>
+                    <input type="text" id="task-name" placeholder="VD: Bê tông dầm sàn tầng 1 M300" required>
+                </div>
+                <div class="grid-2-col">
+                    <div class="form-group">
+                        <label>Khối lượng kế hoạch</label>
+                        <input type="number" step="0.01" id="task-volume" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Đơn giá (VNĐ)</label>
+                        <input type="number" id="task-price" required>
+                    </div>
+                </div>
+                <div class="grid-2-col">
+                    <div class="form-group">
+                        <label>Ngày bắt đầu</label>
+                        <input type="date" id="task-start" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Ngày kết thúc</label>
+                        <input type="date" id="task-end" required>
+                    </div>
+                </div>
+                <div class="grid-2-col">
+                    <div class="form-group">
+                        <label>Công tác phụ thuộc trước (ID)</label>
+                        <select id="task-dep">
+                            <option value="">-- Không phụ thuộc --</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Tiến độ hoàn thành (%)</label>
+                        <input type="number" min="0" max="100" id="task-progress" value="0" required>
+                    </div>
+                </div>
+                <div class="form-group checkbox-group">
+                    <input type="checkbox" id="task-critical">
+                    <label for="task-critical">Đánh dấu thuộc Đường găng (Critical Path)</label>
+                </div>
+                <button type="submit" class="btn btn-primary w-100 mt-2">Lưu Công Tác</button>
+            </form>
+        </div>
+    </div>
+<!-- MODAL NHẬN DIỆN BẢNG DỰ TOÁN EXCEL -->
+<div id="import-modal" class="modal">
+    <div class="modal-content" style="max-width: 850px;">
+        <div class="modal-header">
+            <h3>📂 Nhận Diện & Nhập Bảng Dự Toán Chi Phí (.xlsx, .xls, .csv)</h3>
+            <span id="close-import-modal" class="close-modal">&times;</span>
+        </div>
+
+        <div id="drop-zone" class="drop-zone">
+            <p style="font-size: 1.05rem; font-weight: 600;">Kéo thả file Dự toán Excel vào đây hoặc bấm để chọn file</p>
+            <p class="subtitle">Tự động nhận diện cột: Mã hiệu, Tên công tác, ĐVT, Khối lượng, Đơn giá (hoặc tách VL + NC + MTC)</p>
+            <input type="file" id="estimate-file-input" accept=".xlsx, .xls, .csv" hidden>
+        </div>
+
+        <div class="grid-2-col mt-3">
+            <div class="form-group">
+                <label>Ngày khởi công dự kiến cho bảng dự toán</label>
+                <input type="date" id="import-start-date">
+            </div>
+            <div class="form-group">
+                <label>Chế độ nhập dữ liệu</label>
+                <div style="display: flex; gap: 16px; margin-top: 8px; font-size: 0.9rem;">
+                    <label style="font-weight: normal; cursor: pointer;">
+                        <input type="radio" name="import-mode" value="replace" checked style="width: auto;"> Thay thế dự án hiện tại
+                    </label>
+                    <label style="font-weight: normal; cursor: pointer;">
+                        <input type="radio" name="import-mode" value="append" style="width: auto;"> Nối thêm vào cuối
+                    </label>
+                </div>
+            </div>
+        </div>
+
+        <!-- Khu vực xem trước dữ liệu đã bóc tách -->
+        <div id="import-preview-container" style="display: none; margin-top: 12px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                <span>Đã nhận diện: <strong id="detected-count" class="text-success">0 công tác</strong></span>
+                <span>Tổng giá trị dự toán: <strong id="detected-total-value" style="color: var(--primary);">0 đ</strong></span>
+            </div>
+            <div class="table-responsive" style="max-height: 260px; border: 1px solid var(--border); border-radius: 6px;">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>STT</th>
+                            <th>Mã hiệu</th>
+                            <th>Tên công tác</th>
+                            <th>ĐVT</th>
+                            <th>Khối lượng</th>
+                            <th>Đơn giá</th>
+                            <th>Thành tiền</th>
+                        </tr>
+                    </thead>
+                    <tbody id="import-preview-body"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <button id="btn-confirm-import" class="btn btn-primary w-100 mt-3" disabled>
+            ✅ Xác Nhận Nạp Vào Tiến Độ & BOQ
+        </button>
+    </div>
+</div>
+    <!-- Nhúng các file JS theo đúng thứ tự phụ thuộc -->
+ <script src="js/data.js"></script>
+    <script src="js/auth.js"></script>
+    <script src="js/gantt.js"></script>
+    <script src="js/boq.js"></script>
+    <script src="js/charts.js"></script>
+    <script src="js/logs.js"></script>
+    <script src="js/import_estimate.js"></script>
+    <script src="js/app.js"></script>
+</html>
